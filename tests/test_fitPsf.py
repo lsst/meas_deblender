@@ -56,7 +56,7 @@ class FitPsfTestCase(unittest.TestCase):
         psffwhm = psfsig * 2.35
         psf1 = measAlg.DoubleGaussianPsf(11, 11, psfsig)
 
-        psf2 = measAlg.DoubleGaussianPsf(100, 100, psfsig)
+        psf2 = measAlg.DoubleGaussianPsf(101, 101, psfsig)
 
         fbb = fp.getBBox()
         print('fbb', fbb.getMinX(), fbb.getMaxX(), fbb.getMinY(), fbb.getMaxY())
