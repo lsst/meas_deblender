@@ -237,6 +237,34 @@ def fitPsfs(debResult, log, psfChisqCut1=1.5, psfChisqCut2=1.5, psfChisqCut2b=1.
     return modified
 
 
+def _getChisq(A, X, b, residuals):
+    """Return the sum of the squared residuals of a linear least-squares fit.
+
+    `numpy.linalg.lstsq` gives no residuals if the matrix does not have full
+    rank, for example if a neighbor has no weight in the region of the fit.
+    The solution is still valid in this case.
+
+    Parameters
+    ----------
+    A : `numpy.ndarray`, (M, N)
+        Weighted matrix of the fit.
+    X : `numpy.ndarray`, (N,)
+        Solution of the fit.
+    b : `numpy.ndarray`, (M,)
+        Weighted data.
+    residuals : `numpy.ndarray`
+        Residuals from `numpy.linalg.lstsq`, which may be empty.
+
+    Returns
+    -------
+    chisq : `float`
+        Sum of the squared residuals.
+    """
+    if len(residuals) > 0:
+        return residuals[0]
+    return np.sum((A @ X - b)**2)
+
+
 def _fitPsf(fp, fmask, pk, pkF, pkres, fbb, peaks, peaksF, log, psf, psffwhm,
             img, varimg, psfChisqCut1, psfChisqCut2, psfChisqCut2b,
             tinyFootprintSize=2,
@@ -519,14 +547,8 @@ def _fitPsf(fp, fmask, pk, pkF, pkres, fbb, peaks, peaksF, log, psf, psffwhm,
 
     # r is weighted chi-squared = sum over pixels: ramp * (model -
     # data)**2/sigma**2
-    if len(r1) > 0:
-        chisq1 = r1[0]
-    else:
-        chisq1 = 1e30
-    if len(r2) > 0:
-        chisq2 = r2[0]
-    else:
-        chisq2 = 1e30
+    chisq1 = _getChisq(Aw[:, :NT1], X1, bw, r1)
+    chisq2 = _getChisq(Aw, X2, bw, r2)
     dof1 = sumr - len(X1)
     dof2 = sumr - len(X2)
     log.debug('dof1, dof2 %g %g', dof1, dof2)
@@ -550,9 +572,10 @@ def _fitPsf(fp, fmask, pk, pkF, pkres, fbb, peaks, peaksF, log, psf, psffwhm,
     if ispsf2:
         fdx, fdy = X2[I_dx], X2[I_dy]
         f0 = X2[I_psf]
-        # as a fraction of the PSF flux
-        dx = fdx/f0
-        dy = fdy/f0
+        # A star at a distance d from the peak is P(x - d) = P(x) - d dP/dx, so
+        # its offset is minus the coefficient as a fraction of the PSF flux.
+        dx = -fdx/f0
+        dy = -fdy/f0
         ispsf2 = ispsf2 and (abs(dx) < 1. and abs(dy) < 1.)
         log.trace('isPSF2 -- checking derivatives: dx,dy = %g, %g -> %s', dx, dy, str(ispsf2))
         if not ispsf2:
@@ -593,10 +616,7 @@ def _fitPsf(fp, fmask, pk, pkF, pkres, fbb, peaks, peaksF, log, psf, psffwhm,
             Aw = Ab*w[:, np.newaxis]
             # re-solve...
             Xb, rb, rankb, sb = np.linalg.lstsq(Aw, bw, rcond=-1)
-            if len(rb) > 0:
-                chisqb = rb[0]
-            else:
-                chisqb = 1e30
+            chisqb = _getChisq(Aw, Xb, bw, rb)
             dofb = sumr - len(Xb)
             qb = chisqb/dofb
             ispsf2 = (qb < psfChisqCut2b)

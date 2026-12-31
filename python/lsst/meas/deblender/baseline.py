@@ -673,7 +673,8 @@ def deblend(footprint, maskedImage, psf, psffwhm,
                                               strayFluxToPointSources=strayFluxToPointSources,
                                               getTemplateSum=getTemplateSum))
 
-    debResult = newDeblend(debPlugins, footprint, maskedImage, psf, psffwhm, log, verbose, avgNoise)
+    debResult = newDeblend(debPlugins, footprint, maskedImage, psf, psffwhm, log, verbose, avgNoise,
+                           maxNumberOfPeaks)
 
     return debResult
 
