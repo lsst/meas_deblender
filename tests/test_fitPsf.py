@@ -230,6 +230,17 @@ class FitPsfResultTestCase(lsst.utils.tests.TestCase):
                 self.assertFloatsAlmostEqual(np.array(result.psfFitCenter), np.array([50 + dx, 50 + dy]),
                                              atol=0.06)
 
+    def testNeighborWithoutWeight(self):
+        """Test a neighbor whose PSF only reaches pixels that have no weight
+        in the fit.
+        """
+        self.assertTrue(self.fitFirst([(50.0, 50.0, 10000.0)]).deblendedAsPsf)
+        result = self.fitFirst([(50.0, 50.0, 10000.0), (61.0, 50.0, 5000.0)])
+        self.assertTrue(result.deblendedAsPsf)
+        chisq, dof = result.psfFit1
+        self.assertLess(chisq/dof, 1.5)
+        self.assertGreater(chisq/dof, 0.5)
+
 
 class TestMemory(lsst.utils.tests.MemoryTestCase):
     pass
