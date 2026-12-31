@@ -187,9 +187,9 @@ medianFilter(ImageT const& img,
         typename ImageT::x_iterator iptr = img.row_begin(y), end=img.row_begin(y)+halfsize;
         for (; iptr != end; ++iptr,++optr)
             *optr = *iptr;
-        iptr = img.row_begin(y) + ((W-1) - halfsize);
-        end  = img.row_begin(y) + (W-1);
-        optr = out.row_begin(y) + ((W-1) - halfsize);
+        iptr = img.row_begin(y) + (W - halfsize);
+        end  = img.row_begin(y) + W;
+        optr = out.row_begin(y) + (W - halfsize);
         for (; iptr != end; ++iptr,++optr)
             *optr = *iptr;
     }
@@ -1437,8 +1437,10 @@ getSignificantEdgePixels(ImagePtrT img,
         int xSpan;                      // Starting x of span
         for (; x <= span.getX1(); ++x, ++iter) {
             if (*iter >= thresh) {
-                onSpan = true;
-                xSpan = x;
+                if (!onSpan) {
+                    onSpan = true;
+                    xSpan = x;
+                }
             } else if (onSpan) {
                 onSpan = false;
                 tmpSpans.push_back(afwGeom::Span(y, xSpan, x - 1));
