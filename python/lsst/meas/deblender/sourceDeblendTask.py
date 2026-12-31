@@ -384,7 +384,8 @@ class SourceDeblendTask(pipeBase.Task):
             npre = len(srcs)
 
             # This should really be set in deblend, but deblend doesn't have access to the src
-            src.set(self.tooManyPeaksKey, len(fp.getPeaks()) > self.config.maxNumberOfPeaks)
+            src.set(self.tooManyPeaksKey, 0 < self.config.maxNumberOfPeaks < len(fp.getPeaks()))
+            src.set(self.nPeaksKey, len(fp.getPeaks()))
 
             try:
                 res = deblend(
