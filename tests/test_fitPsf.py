@@ -169,6 +169,68 @@ class FitPsfTestCase(unittest.TestCase):
             print('  ', k, getattr(pkres, k))
 
 
+class FitPsfResultTestCase(lsst.utils.tests.TestCase):
+    """Test the result of the PSF fit for stars with known positions."""
+
+    def setUp(self):
+        self.sigma = 1.5
+        self.noise = 10.0
+        self.psf = measAlg.DoubleGaussianPsf(11, 11, self.sigma)
+
+    def fitFirst(self, stars, peaks=None):
+        """Fit the PSF to the first of a set of stars.
+
+        Parameters
+        ----------
+        stars : `list` [`tuple` [`float`, `float`, `float`]]
+            Position and flux of each star.
+        peaks : `list` [`tuple` [`int`, `int`]], optional
+            Positions of the peaks.  The default is the pixel of each star.
+
+        Returns
+        -------
+        result : `lsst.meas.deblender.baseline.DeblendedPeak`
+            Result of the fit for the first star.
+        """
+        footprint = afwDet.Footprint(afwGeom.SpanSet.fromShape(45, offset=(50, 50)))
+        bbox = footprint.getBBox()
+        mask = afwImage.Mask(bbox)
+        footprint.spans.setMask(mask, 1)
+
+        image = afwImage.ImageF(bbox)
+        rng = np.random.default_rng(12345)
+        image.array[:] = rng.normal(0, self.noise, image.array.shape)
+        for x, y, flux in stars:
+            star = self.psf.computeImage(geom.Point2D(x, y)).convertF()
+            star *= flux/star.array.sum()
+            image[star.getBBox()] += star
+        variance = afwImage.ImageF(bbox)
+        variance.set(self.noise**2)
+
+        if peaks is None:
+            peaks = [(round(x), round(y)) for x, y, _ in stars]
+        for x, y in peaks:
+            footprint.addPeak(x, y, 1.0)
+        peakCatalog = footprint.getPeaks()
+        peaksF = [peak.getF() for peak in peakCatalog]
+
+        result = DeblendedPeak(peakCatalog[0], 0, None)
+        _fitPsf(footprint, mask, peakCatalog[0], peaksF[0], result, bbox, peakCatalog, peaksF,
+                Log.getLogger("tests.fit_psf"), CachingPsf(self.psf), 2.35*self.sigma,
+                image, variance, 1.5, 1.5, 1.5)
+        return result
+
+    def testShift(self):
+        """Test that the PSF is moved to the position of the star."""
+        for dx, dy in ((0.3, 0.0), (-0.3, 0.0), (0.0, 0.3), (0.0, -0.3), (0.35, -0.25)):
+            with self.subTest(dx=dx, dy=dy):
+                result = self.fitFirst([(50 + dx, 50 + dy, 10000.0)])
+                self.assertTrue(result.deblendedAsPsf)
+                self.assertTrue(result.psfFitWithDecenter)
+                self.assertFloatsAlmostEqual(np.array(result.psfFitCenter), np.array([50 + dx, 50 + dy]),
+                                             atol=0.06)
+
+
 class TestMemory(lsst.utils.tests.MemoryTestCase):
     pass
 

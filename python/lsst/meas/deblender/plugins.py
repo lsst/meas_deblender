@@ -550,9 +550,10 @@ def _fitPsf(fp, fmask, pk, pkF, pkres, fbb, peaks, peaksF, log, psf, psffwhm,
     if ispsf2:
         fdx, fdy = X2[I_dx], X2[I_dy]
         f0 = X2[I_psf]
-        # as a fraction of the PSF flux
-        dx = fdx/f0
-        dy = fdy/f0
+        # A star at a distance d from the peak is P(x - d) = P(x) - d dP/dx, so
+        # its offset is minus the coefficient as a fraction of the PSF flux.
+        dx = -fdx/f0
+        dy = -fdy/f0
         ispsf2 = ispsf2 and (abs(dx) < 1. and abs(dy) < 1.)
         log.trace('isPSF2 -- checking derivatives: dx,dy = %g, %g -> %s', dx, dy, str(ispsf2))
         if not ispsf2:
